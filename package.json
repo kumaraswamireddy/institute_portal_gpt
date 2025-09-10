@@ -1,0 +1,30 @@
+{
+  "name": "your-project",
+  "private": true,
+  "version": "1.0.0",
+  "packageManager": "pnpm@9.6.0",
+  "engines": { "node": ">=20.11" },
+  "scripts": {
+    "prepare": "husky install || echo \"husky optional\"",
+    "dev": "pnpm -r --parallel dev",
+    "build": "pnpm -r build",
+    "start": "pnpm -r start",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "db:generate": "pnpm -C backend prisma generate",
+    "db:migrate": "pnpm -C backend prisma migrate dev",
+    "db:deploy": "pnpm -C backend prisma migrate deploy",
+    "db:studio": "pnpm -C backend prisma studio",
+    "db:seed": "pnpm -C backend prisma db seed"
+  },
+  "devDependencies": {
+    "@types/node": "^20.12.12",
+    "husky": "^9.1.6",
+    "lint-staged": "^15.2.9",
+    "prettier": "^3.3.3",
+    "typescript": "^5.5.4"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,jsx,json,md,css}": "prettier --write"
+  }
+}

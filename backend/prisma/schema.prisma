@@ -1,0 +1,448 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model admin_alert_recipients {
+  ar_alert_id     String            @db.Uuid
+  ar_institute_id String            @db.Uuid
+  ar_status       recipient_status? @default(sent)
+  ar_sent_at      DateTime?         @default(now()) @db.Timestamptz(6)
+  ar_read_at      DateTime?         @db.Timestamptz(6)
+  admin_alerts    admin_alerts      @relation(fields: [ar_alert_id], references: [alert_id], onDelete: Cascade, onUpdate: NoAction)
+  institutes      institutes        @relation(fields: [ar_institute_id], references: [inst_institute_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([ar_alert_id, ar_institute_id])
+}
+
+model admin_alerts {
+  alert_id               String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  alert_title            String                   @db.VarChar(255)
+  alert_body             String?
+  alert_created_by       String?                  @db.Uuid
+  alert_created_at       DateTime?                @default(now()) @db.Timestamptz(6)
+  admin_alert_recipients admin_alert_recipients[]
+  users                  users?                   @relation(fields: [alert_created_by], references: [usr_user_id], onUpdate: NoAction)
+}
+
+model alumni {
+  alum_alumni_id    String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  alum_institute_id String     @db.Uuid
+  alum_student_id   String     @db.Uuid
+  alum_course_name  String?    @db.VarChar(255)
+  alum_completed_my String?    @db.VarChar(7)
+  alum_is_public    Boolean?   @default(true)
+  alum_created_at   DateTime?  @default(now()) @db.Timestamptz(6)
+  institutes        institutes @relation(fields: [alum_institute_id], references: [inst_institute_id], onDelete: Cascade, onUpdate: NoAction)
+  students          students   @relation(fields: [alum_student_id], references: [stu_student_id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model audit_logs {
+  audit_id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  audit_actor_user_id  String?           @db.Uuid
+  audit_actor_owner_id String?           @db.Uuid
+  audit_action         String            @db.VarChar(100)
+  audit_target         String?           @db.VarChar(100)
+  audit_diff           Json?
+  audit_ip             String?           @db.Inet
+  audit_created_at     DateTime?         @default(now()) @db.Timestamptz(6)
+  institute_owners     institute_owners? @relation(fields: [audit_actor_owner_id], references: [owner_id], onDelete: NoAction, onUpdate: NoAction)
+  users                users?            @relation(fields: [audit_actor_user_id], references: [usr_user_id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model bids {
+  bid_id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bid_enquiry_id   String      @db.Uuid
+  bid_institute_id String      @db.Uuid
+  bid_course_id    String?     @db.Uuid
+  bid_text         String?
+  bid_offer_price  Decimal?    @db.Decimal(12, 2)
+  bid_status       bid_status? @default(sent)
+  bid_valid_until  DateTime?   @db.Timestamptz(6)
+  bid_created_at   DateTime?   @default(now()) @db.Timestamptz(6)
+  courses          courses?    @relation(fields: [bid_course_id], references: [crs_course_id], onUpdate: NoAction)
+  enquiries        enquiries   @relation(fields: [bid_enquiry_id], references: [enq_enquiry_id], onDelete: Cascade, onUpdate: NoAction)
+  institutes       institutes  @relation(fields: [bid_institute_id], references: [inst_institute_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([bid_enquiry_id, bid_institute_id])
+}
+
+model blog_post_tags {
+  blog_id    String     @db.Uuid
+  tag_id     String     @db.Uuid
+  blog_posts blog_posts @relation(fields: [blog_id], references: [blog_id], onDelete: Cascade, onUpdate: NoAction)
+  blog_tags  blog_tags  @relation(fields: [tag_id], references: [tag_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([blog_id, tag_id])
+}
+
+model blog_posts {
+  blog_id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  blog_author_user_id String?          @db.Uuid
+  blog_slug           String           @unique @db.VarChar(200)
+  blog_title          String           @db.VarChar(255)
+  blog_excerpt        String?
+  blog_body_md        String?
+  blog_published_at   DateTime?        @db.Timestamptz(6)
+  blog_created_at     DateTime?        @default(now()) @db.Timestamptz(6)
+  blog_post_tags      blog_post_tags[]
+  users               users?           @relation(fields: [blog_author_user_id], references: [usr_user_id], onUpdate: NoAction)
+}
+
+model blog_tags {
+  tag_id         String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tag_name       String           @unique @db.VarChar(50)
+  blog_post_tags blog_post_tags[]
+}
+
+model course_categories {
+  cc_category_id      String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cc_category_name    String                @unique @db.VarChar(100)
+  cc_is_active        Boolean?              @default(true)
+  cc_created_at       DateTime?             @default(now()) @db.Timestamptz(6)
+  course_category_map course_category_map[]
+}
+
+model course_category_map {
+  ccm_course_id     String            @db.Uuid
+  ccm_category_id   String            @db.Uuid
+  course_categories course_categories @relation(fields: [ccm_category_id], references: [cc_category_id], onUpdate: NoAction)
+  courses           courses           @relation(fields: [ccm_course_id], references: [crs_course_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([ccm_course_id, ccm_category_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model courses {
+  crs_course_id       String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  crs_institute_id    String                @db.Uuid
+  crs_title           String                @db.VarChar(255)
+  crs_description     String?
+  crs_mrp             Decimal?              @db.Decimal(12, 2)
+  crs_offer_price     Decimal?              @db.Decimal(12, 2)
+  crs_discount_pct    Decimal?              @db.Decimal(5, 2)
+  crs_duration_weeks  Int?
+  crs_mode            String?               @db.VarChar(20)
+  crs_status          resource_status?      @default(active)
+  crs_created_at      DateTime?             @default(now()) @db.Timestamptz(6)
+  bids                bids[]
+  course_category_map course_category_map[]
+  institutes          institutes            @relation(fields: [crs_institute_id], references: [inst_institute_id], onDelete: Cascade, onUpdate: NoAction)
+  enquiries           enquiries[]
+  media_assets        media_assets[]
+}
+
+model enquiries {
+  enq_enquiry_id   String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  enq_student_id   String?         @db.Uuid
+  enq_institute_id String?         @db.Uuid
+  enq_course_id    String?         @db.Uuid
+  enq_title        String?         @db.VarChar(255)
+  enq_message      String?
+  enq_status       enquiry_status? @default(open)
+  enq_city         String?         @db.VarChar(100)
+  enq_created_at   DateTime?       @default(now()) @db.Timestamptz(6)
+  bids             bids[]
+  courses          courses?        @relation(fields: [enq_course_id], references: [crs_course_id], onUpdate: NoAction)
+  institutes       institutes?     @relation(fields: [enq_institute_id], references: [inst_institute_id], onUpdate: NoAction)
+  students         students?       @relation(fields: [enq_student_id], references: [stu_student_id], onUpdate: NoAction)
+  lead_views       lead_views[]
+
+  @@index([enq_status, enq_created_at(sort: Desc)], map: "idx_enquiries_status_created")
+}
+
+model events {
+  evt_event_id     String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  evt_institute_id String     @db.Uuid
+  evt_type         event_type
+  evt_title        String     @db.VarChar(255)
+  evt_description  String?
+  evt_start_at     DateTime   @db.Timestamptz(6)
+  evt_end_at       DateTime?  @db.Timestamptz(6)
+  evt_location     String?
+  evt_meeting_url  String?
+  evt_created_at   DateTime?  @default(now()) @db.Timestamptz(6)
+  institutes       institutes @relation(fields: [evt_institute_id], references: [inst_institute_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([evt_institute_id, evt_start_at], map: "idx_events_institute_time")
+}
+
+model favorites {
+  fav_student_id   String     @db.Uuid
+  fav_institute_id String     @db.Uuid
+  fav_created_at   DateTime?  @default(now()) @db.Timestamptz(6)
+  institutes       institutes @relation(fields: [fav_institute_id], references: [inst_institute_id], onDelete: Cascade, onUpdate: NoAction)
+  students         students   @relation(fields: [fav_student_id], references: [stu_student_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([fav_student_id, fav_institute_id])
+}
+
+model institute_owners {
+  owner_id                  String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  owner_full_name           String?       @db.VarChar(255)
+  owner_email               String        @unique @db.VarChar(255)
+  owner_mobile_no           String?       @db.VarChar(20)
+  owner_google_id           String?       @unique @db.VarChar(255)
+  owner_profile_picture_url String?
+  owner_created_at          DateTime?     @default(now()) @db.Timestamptz(6)
+  audit_logs                audit_logs[]
+  institutes                institutes[]
+  qna_answers               qna_answers[]
+}
+
+model institute_subscriptions {
+  isub_id            String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  isub_institute_id  String             @db.Uuid
+  isub_plan_id       String             @db.Uuid
+  isub_started_at    DateTime           @default(now()) @db.Timestamptz(6)
+  isub_renews_at     DateTime?          @db.Timestamptz(6)
+  isub_cancelled_at  DateTime?          @db.Timestamptz(6)
+  institutes         institutes         @relation(fields: [isub_institute_id], references: [inst_institute_id], onDelete: Cascade, onUpdate: NoAction)
+  subscription_plans subscription_plans @relation(fields: [isub_plan_id], references: [sp_plan_id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model institutes {
+  inst_institute_id        String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  inst_owner_id            String                    @db.Uuid
+  inst_name                String                    @db.VarChar(255)
+  inst_description         String?
+  inst_profile_picture_url String?
+  inst_banner_picture_url  String?
+  inst_address             String?
+  inst_city                String?                   @db.VarChar(100)
+  inst_state               String?                   @db.VarChar(100)
+  inst_country             String?                   @db.VarChar(100)
+  inst_zip_code            String?                   @db.VarChar(20)
+  inst_website_url         String?
+  inst_contact_email       String?                   @db.VarChar(255)
+  inst_contact_phone       String?                   @db.VarChar(50)
+  inst_status              resource_status?          @default(pending_approval)
+  inst_created_at          DateTime?                 @default(now()) @db.Timestamptz(6)
+  admin_alert_recipients   admin_alert_recipients[]
+  alumni                   alumni[]
+  bids                     bids[]
+  courses                  courses[]
+  enquiries                enquiries[]
+  events                   events[]
+  favorites                favorites[]
+  institute_subscriptions  institute_subscriptions[]
+  institute_owners         institute_owners          @relation(fields: [inst_owner_id], references: [owner_id], onDelete: Cascade, onUpdate: NoAction)
+  lead_views               lead_views[]
+  media_assets             media_assets[]
+  qna_answers              qna_answers[]
+  qna_questions            qna_questions[]
+  reviews                  reviews[]
+  transactions             transactions[]
+
+  @@index([inst_city, inst_state, inst_country], map: "idx_institutes_location")
+  @@index([inst_status], map: "idx_institutes_status")
+}
+
+model lead_views {
+  lv_id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  lv_enquiry_id   String     @db.Uuid
+  lv_institute_id String     @db.Uuid
+  lv_viewed_at    DateTime?  @default(now()) @db.Timestamptz(6)
+  enquiries       enquiries  @relation(fields: [lv_enquiry_id], references: [enq_enquiry_id], onDelete: Cascade, onUpdate: NoAction)
+  institutes      institutes @relation(fields: [lv_institute_id], references: [inst_institute_id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model locations {
+  loc_location_id   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  loc_location_name String    @unique @db.VarChar(100)
+  loc_is_active     Boolean?  @default(true)
+  loc_created_at    DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model media_assets {
+  media_id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  media_institute_id String?     @db.Uuid
+  media_course_id    String?     @db.Uuid
+  media_url          String
+  media_alt          String?
+  media_created_at   DateTime?   @default(now()) @db.Timestamptz(6)
+  courses            courses?    @relation(fields: [media_course_id], references: [crs_course_id], onDelete: Cascade, onUpdate: NoAction)
+  institutes         institutes? @relation(fields: [media_institute_id], references: [inst_institute_id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model moderation_queue {
+  mod_id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  mod_resource_type String         @db.VarChar(50)
+  mod_resource_id   String         @db.Uuid
+  mod_reason        String?
+  mod_status        review_status? @default(pending)
+  mod_created_at    DateTime?      @default(now()) @db.Timestamptz(6)
+  mod_resolved_by   String?        @db.Uuid
+  mod_resolved_at   DateTime?      @db.Timestamptz(6)
+  users             users?         @relation(fields: [mod_resolved_by], references: [usr_user_id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model permissions {
+  perm_permission_id String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  perm_name          String             @unique @db.VarChar(100)
+  role_permissions   role_permissions[]
+}
+
+model qna_answers {
+  qna_answer_id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  qna_question_id        String            @db.Uuid
+  qna_institute_id       String            @db.Uuid
+  qna_responder_owner_id String?           @db.Uuid
+  qna_body               String
+  qna_created_at         DateTime?         @default(now()) @db.Timestamptz(6)
+  institutes             institutes        @relation(fields: [qna_institute_id], references: [inst_institute_id], onDelete: Cascade, onUpdate: NoAction)
+  qna_questions          qna_questions     @relation(fields: [qna_question_id], references: [qna_question_id], onDelete: Cascade, onUpdate: NoAction)
+  institute_owners       institute_owners? @relation(fields: [qna_responder_owner_id], references: [owner_id], onUpdate: NoAction)
+}
+
+model qna_questions {
+  qna_question_id  String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  qna_institute_id String        @db.Uuid
+  qna_student_id   String?       @db.Uuid
+  qna_title        String        @db.VarChar(255)
+  qna_body         String?
+  qna_created_at   DateTime?     @default(now()) @db.Timestamptz(6)
+  qna_answers      qna_answers[]
+  institutes       institutes    @relation(fields: [qna_institute_id], references: [inst_institute_id], onDelete: Cascade, onUpdate: NoAction)
+  students         students?     @relation(fields: [qna_student_id], references: [stu_student_id], onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model reviews {
+  rev_review_id    String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  rev_institute_id String         @db.Uuid
+  rev_student_id   String         @db.Uuid
+  rev_rating       Int
+  rev_review_text  String?
+  rev_status       review_status? @default(pending)
+  rev_created_at   DateTime?      @default(now()) @db.Timestamptz(6)
+  institutes       institutes     @relation(fields: [rev_institute_id], references: [inst_institute_id], onDelete: Cascade, onUpdate: NoAction)
+  students         students       @relation(fields: [rev_student_id], references: [stu_student_id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model role_permissions {
+  rp_role_id       String      @db.Uuid
+  rp_permission_id String      @db.Uuid
+  permissions      permissions @relation(fields: [rp_permission_id], references: [perm_permission_id], onDelete: Cascade, onUpdate: NoAction)
+  roles            roles       @relation(fields: [rp_role_id], references: [rol_role_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([rp_role_id, rp_permission_id])
+}
+
+model roles {
+  rol_role_id      String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  rol_role_name    String             @unique @db.VarChar(50)
+  role_permissions role_permissions[]
+  users            users[]
+}
+
+model students {
+  stu_student_id          String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  stu_full_name           String?         @db.VarChar(255)
+  stu_email               String          @unique @db.VarChar(255)
+  stu_mobile_no           String?         @db.VarChar(20)
+  stu_google_id           String?         @unique @db.VarChar(255)
+  stu_profile_picture_url String?
+  stu_created_at          DateTime?       @default(now()) @db.Timestamptz(6)
+  alumni                  alumni[]
+  enquiries               enquiries[]
+  favorites               favorites[]
+  qna_questions           qna_questions[]
+  reviews                 reviews[]
+  transactions            transactions[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model subscription_plans {
+  sp_plan_id              String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sp_name                 String                    @unique @db.VarChar(100)
+  sp_features             Json                      @default("{}")
+  sp_price_monthly        Decimal?                  @db.Decimal(12, 2)
+  sp_price_yearly         Decimal?                  @db.Decimal(12, 2)
+  sp_is_active            Boolean?                  @default(true)
+  sp_created_at           DateTime?                 @default(now()) @db.Timestamptz(6)
+  institute_subscriptions institute_subscriptions[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model transactions {
+  txn_id           String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  txn_institute_id String?            @db.Uuid
+  txn_student_id   String?            @db.Uuid
+  txn_type         transaction_type
+  txn_status       transaction_status @default(pending)
+  txn_amount       Decimal?           @db.Decimal(12, 2)
+  txn_currency     String?            @default("INR") @db.Char(3)
+  txn_gateway_ref  String?
+  txn_metadata     Json?              @default("{}")
+  txn_created_at   DateTime?          @default(now()) @db.Timestamptz(6)
+  institutes       institutes?        @relation(fields: [txn_institute_id], references: [inst_institute_id], onUpdate: NoAction)
+  students         students?          @relation(fields: [txn_student_id], references: [stu_student_id], onUpdate: NoAction)
+
+  @@index([txn_status, txn_created_at(sort: Desc)], map: "idx_txn_status_created")
+}
+
+model users {
+  usr_user_id       String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  usr_role_id       String?            @db.Uuid
+  usr_full_name     String             @db.VarChar(255)
+  usr_email         String             @unique @db.VarChar(255)
+  usr_password_hash String             @db.VarChar(255)
+  usr_created_at    DateTime?          @default(now()) @db.Timestamptz(6)
+  admin_alerts      admin_alerts[]
+  audit_logs        audit_logs[]
+  blog_posts        blog_posts[]
+  moderation_queue  moderation_queue[]
+  roles             roles?             @relation(fields: [usr_role_id], references: [rol_role_id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+enum bid_status {
+  sent
+  accepted
+  rejected
+}
+
+enum enquiry_status {
+  open
+  closed
+  expired
+}
+
+enum event_type {
+  online
+  offline
+}
+
+enum recipient_status {
+  sent
+  read
+}
+
+enum resource_status {
+  pending_approval
+  active
+  disabled
+}
+
+enum review_status {
+  pending
+  approved
+  rejected
+}
+
+enum transaction_status {
+  pending
+  successful
+  failed
+}
+
+enum transaction_type {
+  subscription
+  booking_fee
+  ad_payment
+}
